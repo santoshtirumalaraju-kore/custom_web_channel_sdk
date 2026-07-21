@@ -1,0 +1,20 @@
+{
+  "name": "custom-web-channel-sdk",
+  "version": "0.1.0",
+  "description": "Reference implementation + protocol spec for the Kore RTM Secure Duplex Channel (rtm-ecdh-v1): ECDH P-256 + AES-256-GCM application-layer encryption over WebSocket.",
+  "type": "commonjs",
+  "main": "src/secure-duplex-node.js",
+  "exports": {
+    "./node": "./src/secure-duplex-node.js",
+    "./web": "./src/secure-duplex-web.mjs"
+  },
+  "scripts": {
+    "test": "node test/interop.mjs",
+    "demo:node": "node examples/node-demo.js"
+  },
+  "keywords": ["kore", "rtm", "websocket", "ecdh", "aes-gcm", "secure-channel", "sdk"],
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.0.0"
+  }
+}

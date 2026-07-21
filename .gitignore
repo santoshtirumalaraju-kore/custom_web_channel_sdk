@@ -1,0 +1,8 @@
+node_modules/
+npm-debug.log*
+.DS_Store
+*.local
+.env
+# never commit real credentials or key material used for local testing
+*.pem
+!examples/**/*.example.pem

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Secure Duplex Channel — browser demo</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+    #log { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; height: 300px; overflow: auto; white-space: pre-wrap; }
+    .muted { color: #64748b; }
+  </style>
+</head>
+<body>
+  <h1>Secure Duplex Channel — browser (WebCrypto)</h1>
+  <p class="muted">
+    Thin integration example. Edit the CONFIG block in this file with your own
+    <code>rtm/start</code> values and the app's signing key, then serve this
+    folder over http (ES modules don't load from <code>file://</code>).
+  </p>
+  <div id="log"></div>
+
+  <script type="module">
+    import { performHandshake } from '../src/secure-duplex-web.mjs';
+
+    // ----------------------------- CONFIG (placeholders) -----------------------------
+    const WS_URL = 'wss://HOST/rtm?sid=SESSION_ID&botId=BOT_ID&userId=USER_ID&token=ACCESS_TOKEN';
+    const SESSION_ID = 'SESSION_ID';
+    const SIGNING_PUB_PEM = '-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n';
+    const SIGNING_KEY_ID = 'sk-REPLACE_ME';
+    // Note: browsers can't set custom WS headers, so auth/nonce usually travel as
+    // query params (per your server's rtm/start contract) rather than headers.
+    // --------------------------------------------------------------------------------
+
+    const logEl = document.getElementById('log');
+    const log = (...a) => { logEl.textContent += a.join(' ') + '\n'; logEl.scrollTop = logEl.scrollHeight; };
+
+    const ws = new WebSocket(WS_URL);
+    ws.addEventListener('open', async () => {
+      try {
+        // Hook 1: negotiate the secure channel.
+        const secure = await performHandshake(ws, {
+          sessionId: SESSION_ID,
+          signingPublicKeyPem: SIGNING_PUB_PEM,
+          expectedSigningKeyId: SIGNING_KEY_ID,
+        });
+        log('✅ secure channel established');
+
+        // Hook 3: decrypt inbound envelopes.
+        ws.addEventListener('message', async (ev) => {
+          const frame = JSON.parse(ev.data);
+          if (frame.type === 'secure_envelope') {
+            log('⬅  decrypted:', JSON.stringify(await secure.decrypt(frame)));
+          }
+        });
+
+        // Hook 2: encrypt outbound.
+        const env = await secure.encrypt({ type: 'message', message: { body: 'hello over secure channel' } });
+        ws.send(JSON.stringify(env));
+        log('➡  sent encrypted message');
+      } catch (e) {
+        log('❌ handshake failed:', e.message);
+        ws.close();
+      }
+    });
+    ws.addEventListener('error', () => log('ws error'));
+  </script>
+</body>
+</html>
